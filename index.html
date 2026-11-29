@@ -47,6 +47,29 @@ details{font-size:14px;color:var(--muted);max-width:640px}
 summary{cursor:pointer;text-align:center;min-height:28px}
 details ul{margin:6px 0 0;padding-left:18px}
 details b{color:var(--ink);font-weight:500}
+.age{margin-top:10px;padding-top:8px;border-top:1px solid var(--line);font-size:14px;max-width:280px}
+.age b{display:block;font-weight:600;font-size:15px}
+.age ul{list-style:none;margin:4px 0 0;padding:0;color:var(--muted)}
+.age li{display:flex;gap:6px;align-items:baseline}
+.age li::before{content:'○';width:14px;flex:none}
+.age li.done{color:var(--ink)}
+.age li.done::before{content:'✓';color:var(--gold)}
+.age li em{font-style:normal;margin-left:auto;padding-left:10px;font-variant-numeric:tabular-nums}
+.age ul:empty{display:none}
+#music{min-height:36px;font-size:14px;padding:0 14px}
+.powers button[data-locked=true]{opacity:.55}
+.powers button[data-locked=true] i{background:#6c7090;box-shadow:none}
+.lk{font-size:12px;color:var(--muted)}
+.lk:empty{display:none}
+#win{position:fixed;inset:0;display:grid;place-items:center;background:rgba(10,12,36,.55);z-index:5;padding:16px}
+#win[hidden]{display:none}
+#win .card{max-width:440px;text-align:center;padding:24px 26px}
+#win h2{margin:0 0 6px;font-size:30px;line-height:1.1;font-weight:600;color:var(--gold)}
+#win p{margin:0 0 14px;color:var(--muted)}
+#win dl{display:grid;grid-template-columns:auto auto;gap:4px 16px;justify-content:center;margin:0 0 18px}
+#win dt{color:var(--muted);text-align:right}
+#win dd{margin:0;font-weight:600;text-align:left;font-variant-numeric:tabular-nums}
+#win .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
 body.inxr .ui{opacity:.35}
 @media(max-width:600px){h1{font-size:22px}.stats b{font-size:20px}.xr{max-width:none;align-items:flex-start}#xrnote{text-align:left}#msg{top:auto;bottom:170px}.powers kbd{display:none}}
 @media(prefers-reduced-motion:reduce){#msg{transition:none}}
@@ -65,19 +88,31 @@ body.inxr .ui{opacity:.35}
       <div><b id="faith">10</b><span>faith</span></div>
       <div><b id="fol">0 / 8</b><span>followers</span></div>
     </div>
+    <div class="age"><b id="ageName">Age 1 of 3 · Age of Wonder</b><ul id="goals"></ul></div>
   </div>
   <div class="xr">
     <div class="row"><button id="vr" class="go" hidden>Enter VR</button><button id="mr" hidden>Mixed reality</button></div>
     <p id="xrnote"></p>
+    <button id="music" aria-pressed="true">Music on</button>
   </div>
 </header>
 <p id="msg" role="status"></p>
+<div id="win" hidden role="dialog" aria-modal="true" aria-labelledby="winT">
+  <div class="card">
+    <h2 id="winT">You are a legend</h2>
+    <p>Your followers raised a temple in your honor. This tiny world is yours.</p>
+    <dl id="winStats"></dl>
+    <div class="row"><button id="keep" class="go">Keep playing</button><button id="again">New world</button></div>
+  </div>
+</div>
 <footer class="ui bottom">
   <div class="powers" role="group" aria-label="Powers">
     <button data-power="hand" aria-pressed="true" style="--c:#ffc4a3"><i></i>Hand <kbd>1</kbd></button>
     <button data-power="rain" aria-pressed="false" style="--c:#63b8ff"><i></i>Rain <kbd>2</kbd></button>
     <button data-power="bolt" aria-pressed="false" style="--c:#ffe14d"><i></i>Lightning <kbd>3</kbd></button>
     <button data-power="build" aria-pressed="false" style="--c:#d9925b"><i></i>Hut <kbd>4</kbd></button>
+    <button data-power="sun" aria-pressed="false" style="--c:#ffb347"><i></i>Sun <kbd>5</kbd><span class="lk"></span></button>
+    <button data-power="meteor" aria-pressed="false" style="--c:#ff6b4a"><i></i>Meteor <kbd>6</kbd><span class="lk"></span></button>
   </div>
   <p id="hint" class="card"></p>
   <details class="card">
@@ -85,7 +120,9 @@ body.inxr .ui{opacity:.35}
     <ul>
       <li><b>Quest controllers:</b> trigger uses the power. Grip and drag turns the world, the thumbstick spins it. A or X picks the next power, B or Y the last one. Press the thumbstick to bring the world back in front of you.</li>
       <li><b>Quest hands:</b> point and pinch. Pinch an orb under the planet to switch power. With Hand, pinch empty ground and drag to turn the world.</li>
-      <li><b>Desktop:</b> left button uses the power, right drag turns the world, scroll zooms, keys 1 to 4 switch power.</li>
+      <li><b>Desktop:</b> left button uses the power, right drag turns the world, scroll zooms, keys 1 to 6 switch power.</li>
+      <li><b>Goals:</b> finish each age to unlock a power. Sun comes in Age 2, Meteor in Age 3. Rain on a spot, then shine the Sun there for a rainbow.</li>
+      <li><b>The stone idol:</b> its doubters ignore most of your tricks. Topple it with lightning, a meteor, or by throwing someone at it.</li>
     </ul>
   </details>
 </footer>
@@ -97,8 +134,9 @@ const $ = id => document.getElementById(id);
 const R = 0.32, S = 1.3, G = 2.4;
 const UP = new THREE.Vector3(0, 1, 0), XAX = new THREE.Vector3(1, 0, 0), ZAX = new THREE.Vector3(0, 0, 1);
 const HOME = new THREE.Vector3(0, 1.1, -0.7);
-const COST = { bolt: 5, build: 25 };
-const POWERS = ['hand', 'rain', 'bolt', 'build'];
+const COST = { bolt: 5, build: 25, meteor: 30 };
+const POWERS = ['hand', 'rain', 'bolt', 'build', 'sun', 'meteor'];
+const UNLOCK_AGE = { sun: 2, meteor: 3 };
 const POWER_INFO = {
   hand: { name: 'Hand', color: 0xffc4a3, css: '#ffc4a3',
     vr: 'Trigger on a person to lift them, swing and let go to throw. Hold someone a moment to win them over.',
@@ -111,9 +149,17 @@ const POWER_INFO = {
     desk: 'Click to strike, 5 faith. Near misses impress people. Direct hits do not end well.' },
   build: { name: 'Hut', color: 0xd9925b, css: '#d9925b',
     vr: 'Trigger on open ground for a new hut and field, 25 faith. A family moves in.',
-    desk: 'Click open ground for a new hut and field, 25 faith. A family moves in.' }
+    desk: 'Click open ground for a new hut and field, 25 faith. A family moves in.' },
+  sun: { name: 'Sun', color: 0xffb347, css: '#ffb347',
+    vr: 'Hold the trigger to shine. Crops ripen and followers bask for faith. Shine where it just rained for a rainbow.',
+    desk: 'Hold the button to shine. Crops ripen and followers bask for faith. Shine where it just rained for a rainbow.' },
+  meteor: { name: 'Meteor', color: 0xff6b4a, css: '#ff6b4a',
+    vr: 'Trigger to call down a meteor, 30 faith. The blast throws people and awes everyone nearby, even doubters.',
+    desk: 'Click to call down a meteor, 30 faith. The blast throws people and awes everyone nearby, even doubters.' }
 };
-const game = { faith: 10, power: 'hand', msg: '', msgT: 0, arrivalT: 20, celebrating: false, lastCeleb: -99, fw: 0, fwT: 0, time: 0, xrMode: null };
+const game = { faith: 10, power: 'hand', msg: '', msgT: 0, arrivalT: 20, celebrating: false, lastCeleb: -99, fw: 0, fwT: 0, time: 0, xrMode: null,
+  age: 0, done: [false, false, false], unlocked: new Set(['hand', 'rain', 'bolt', 'build']), harvests: 0, rainbows: 0, rainbowCD: 0,
+  shake: 0, won: false, winShowT: 0, winShown: false, ageCheckT: 0 };
 
 /* ---------- renderer, scene, camera ---------- */
 const canvas = $('c');
@@ -242,7 +288,10 @@ const mat = {
   wall: M(0xefdcb6), roof: M(0xb8543c), door: M(0x5b3a29), soil: M(0x8a5a3b), crop: M(0x67c24c),
   ripe: M(0xf3c34d, { emissive: 0x3a2a00 }), leaf: M(0x3f9a4f), leaf2: M(0x5fb85a), char: M(0x2c2a2a),
   trunk: M(0x7a5236), rock: M(0x9aa0a8), cloud: M(0xffffff, { transparent: true, opacity: 0.9, roughness: 1 }),
-  star: new THREE.MeshBasicMaterial({ color: 0xfff27a }), bundle: M(0xf3c34d), wand: M(0x2b2f45)
+  star: new THREE.MeshBasicMaterial({ color: 0xfff27a }), bundle: M(0xf3c34d), wand: M(0x2b2f45),
+  robeD: M(0x6b5a8e), idol: M(0x7d7f8c), idolDark: M(0x4a4b57), eye: new THREE.MeshBasicMaterial({ color: 0xc58bff }),
+  stone: M(0xf2ead8), gold: M(0xffc94d, { emissive: 0x6b4700, metalness: 0.3, roughness: 0.4 }),
+  meteor: M(0x5a3a2c, { emissive: 0xff5a1f, emissiveIntensity: 0.6 }), orbOff: 0x5a5f7a
 };
 const geo = {
   body: new THREE.ConeGeometry(0.0072 * S, 0.019 * S, 7), head: new THREE.SphereGeometry(0.0048 * S, 10, 8),
@@ -254,7 +303,13 @@ const geo = {
   trunk: new THREE.CylinderGeometry(0.0025, 0.003, 0.012, 5), rock: new THREE.DodecahedronGeometry(0.008, 0),
   puff: new THREE.IcosahedronGeometry(1, 1), drop: new THREE.BoxGeometry(0.0011, 0.011, 0.0011),
   scorch: new THREE.CircleGeometry(0.028, 16), reticle: new THREE.RingGeometry(0.009, 0.013, 24),
-  orb: new THREE.IcosahedronGeometry(0.03, 2), ring: new THREE.TorusGeometry(0.042, 0.003, 8, 32)
+  orb: new THREE.IcosahedronGeometry(0.03, 2), ring: new THREE.TorusGeometry(0.042, 0.003, 8, 32),
+  idolBase: new THREE.CylinderGeometry(0.014, 0.018, 0.01, 7), idolBody: new THREE.BoxGeometry(0.017, 0.03, 0.013),
+  idolHead: new THREE.DodecahedronGeometry(0.0115, 0), eye: new THREE.BoxGeometry(0.0042, 0.0026, 0.002), brow: new THREE.BoxGeometry(0.006, 0.0014, 0.002),
+  tier1: new THREE.BoxGeometry(0.036, 0.008, 0.036), tier2: new THREE.BoxGeometry(0.027, 0.008, 0.027), tier3: new THREE.BoxGeometry(0.018, 0.008, 0.018),
+  cap: new THREE.OctahedronGeometry(0.008, 0), beam: new THREE.CylinderGeometry(0.0035, 0.006, 1, 10, 1, true),
+  meteor: new THREE.DodecahedronGeometry(0.011, 0), glow: new THREE.SphereGeometry(1, 16, 10),
+  sunBeam: new THREE.CylinderGeometry(0.006, 0.05, 1, 20, 1, true), disc: new THREE.CircleGeometry(1, 28), shock: new THREE.RingGeometry(0.85, 1, 40)
 };
 
 /* ---------- villagers ---------- */
@@ -276,7 +331,8 @@ function makePerson(n, follower = false) {
   const q = {
     g, body, halo, bundle, stars, follower, mode: 'walk', dir: n.clone(), tan: tangentOf(n).applyAxisAngle(n, Math.random() * 6.28),
     pos: new THREE.Vector3(), vel: new THREE.Vector3(), wet: 0, heldT: 0, daze: 0, job: null, workT: 0, carry: false,
-    turn: 0, wanderT: 0, hop: Math.random() * 6, spinAxis: new THREE.Vector3().randomDirection(), spinRate: 0, alive: true, pop: 0
+    turn: 0, wanderT: 0, hop: Math.random() * 6, spinAxis: new THREE.Vector3().randomDirection(), spinRate: 0, alive: true, pop: 0,
+    doubter: false, cheer: 0, warm: 0
   };
   people.push(q);
   poseOnGround(q, 0);
@@ -290,13 +346,17 @@ function poseOnGround(q, hop) {
   q.g.position.copy(surf(q.dir, hop));
   orient(q.g, q.dir, q.tan);
 }
-function convert(q) {
-  if (q.follower || !q.alive) return;
-  q.follower = true; q.body.material = mat.robeF; q.halo.visible = true; q.pop = 1; q.wet = 0;
+function makeDoubter(q) { q.doubter = true; q.body.material = mat.robeD; releaseJob(q); }
+const stubborn = q => q.doubter && idol.alive;
+function convert(q, force = false) {
+  if (q.follower || !q.alive) return false;
+  if (stubborn(q) && !force) return false;
+  q.follower = true; q.doubter = false; q.body.material = mat.robeF; q.halo.visible = true; q.pop = 1; q.wet = 0; q.warm = 0;
   const at = localPosOf(q);
   burst(at, 16, 0xffe58a, 0.12, 0.9);
   chime();
   if (game.msgT <= 0) say('A new follower!', 1.6);
+  return true;
 }
 function releaseJob(q) {
   if (q.job && q.job.claim === q) q.job.claim = null;
@@ -462,9 +522,10 @@ function strike(n) {
   bolts.push({ core, glow, life: 0.35 });
   flash.position.copy(surf(n, 0.15)); flash.intensity = 0.14;
   const sc = scorches[scorchI = (scorchI + 1) % scorches.length];
-  sc.mesh.position.copy(surf(n, 0.0008)); sc.mesh.quaternion.setFromUnitVectors(ZAX, n); sc.t = 9; sc.mesh.visible = true;
+  sc.mesh.position.copy(surf(n, 0.0008)); sc.mesh.quaternion.setFromUnitVectors(ZAX, n); sc.mesh.scale.setScalar(1); sc.t = 9; sc.mesh.visible = true;
   thunder();
   burst(bot, 20, 0xfff2a8, 0.2, 0.5);
+  if (idol.alive && arc(idol.n, n) < 0.03) hitIdol(1);
   for (const q of people) {
     if (!q.alive || q.mode === 'held') continue;
     const pn = q.mode === 'fly' ? q.pos.clone().normalize() : q.dir;
@@ -504,6 +565,319 @@ function build(n) {
 }
 function deny(text) { say(text, 2.2); buzzSnd(); }
 
+/* ---------- the stone idol and its doubters ---------- */
+const idol = { grp: null, n: new THREE.Vector3(), hp: 3, alive: false, toppled: false, shake: 0, hitCD: 0, fall: 0, temptT: 20, head: null };
+function spawnIdol() {
+  const n = around(VC.clone().negate(), 1.2, 0.22);
+  idol.n.copy(n); idol.hp = 3; idol.alive = true;
+  const grp = new THREE.Group(); place(grp, n, 0);
+  const base = new THREE.Mesh(geo.idolBase, mat.idolDark); base.position.y = 0.005; grp.add(base);
+  const body = new THREE.Mesh(geo.idolBody, mat.idol); body.position.y = 0.025; grp.add(body);
+  const head = new THREE.Group(); head.position.y = 0.049; grp.add(head);
+  head.add(new THREE.Mesh(geo.idolHead, mat.idol));
+  for (const s of [-1, 1]) {
+    const e = new THREE.Mesh(geo.eye, mat.eye); e.position.set(s * 0.004, 0.001, 0.0098); head.add(e);
+    const b = new THREE.Mesh(geo.brow, mat.idolDark); b.position.set(s * 0.0042, 0.0052, 0.0098); b.rotation.z = s * 0.45; head.add(b);
+  }
+  const aura = new THREE.Mesh(geo.disc, new THREE.MeshBasicMaterial({ color: 0x9b6bff, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false }));
+  aura.rotation.x = -Math.PI / 2; aura.position.y = 0.0015; aura.scale.setScalar(0.06); grp.add(aura);
+  for (const t of trees) if (arc(t.n, n) < 0.045) t.grp.visible = false;
+  spin.add(grp);
+  idol.grp = grp; idol.head = head; idol.aura = aura;
+  burst(surf(n, 0.03), 30, 0xb98cff, 0.12, 1.2);
+  for (let i = 0; i < 5; i++) { const q = makePerson(around(n, i * 1.25 + Math.random() * 0.4, 0.2 + Math.random() * 0.06)); makeDoubter(q); q.pop = 1; }
+}
+function hitIdol(dmg) {
+  if (!idol.alive || idol.hitCD > 0) return false;
+  idol.hitCD = 0.35; idol.hp -= dmg; idol.shake = 0.6;
+  grumble();
+  burst(surf(idol.n, 0.035), 16, 0xb98cff, 0.12, 0.8);
+  if (idol.hp <= 0) toppleIdol();
+  else say(`The idol cracks. ${idol.hp} more ${idol.hp > 1 ? 'hits' : 'hit'} to topple it.`, 2.4);
+  return true;
+}
+function toppleIdol() {
+  idol.alive = false; idol.toppled = true; idol.fall = 1.6;
+  crash();
+  burst(surf(idol.n, 0.03), 40, 0xc9c4e6, 0.18, 1.2);
+  let n = 0;
+  for (const q of people) if (q.alive && q.doubter) { q.doubter = false; if (convert(q, true)) n++; q.cheer = 2; }
+  game.faith += 15;
+  say(n ? 'The idol falls! Its doubters turn to you.' : 'The idol falls!', 4);
+}
+function stepIdol(dt) {
+  if (!idol.grp) return;
+  idol.hitCD = Math.max(0, idol.hitCD - dt);
+  if (idol.alive) {
+    idol.head.rotation.y = Math.sin(game.time * 0.7) * 0.5;
+    idol.aura.material.opacity = 0.16 + Math.sin(game.time * 2.2) * 0.07;
+    if (idol.shake > 0) { idol.shake -= dt; idol.grp.children[1].rotation.z = Math.sin(game.time * 60) * 0.12 * idol.shake; }
+    idol.temptT -= dt;
+    if (idol.temptT <= 0) {
+      idol.temptT = 22;
+      const free = people.filter(q => q.alive && !q.follower && !q.doubter && q.mode === 'walk');
+      if (free.length && people.filter(q => q.doubter).length < 8) {
+        makeDoubter(free[Math.floor(Math.random() * free.length)]);
+        if (game.msgT <= 0) say('A wanderer is drawn to the stone idol.', 2.4);
+      }
+    }
+  } else if (idol.fall > 0) {
+    idol.fall -= dt;
+    const k = 1 - Math.max(0, idol.fall) / 1.6;
+    idol.grp.rotation.set(0, 0, 0); idol.grp.position.copy(surf(idol.n, -0.03 * k * k));
+    orient(idol.grp, idol.n, tangentOf(idol.n));
+    idol.grp.rotateX(Math.min(1, k * 1.6) * 1.45);
+    idol.aura.material.opacity = 0.2 * (1 - k);
+    if (idol.fall <= 0) {
+      idol.grp.removeFromParent(); idol.grp = null;
+      for (let i = 0; i < 4; i++) { const r = new THREE.Mesh(geo.rock, mat.idol); place(r, around(idol.n, i * 1.6, 0.03 + Math.random() * 0.03), Math.random() * 6, 0.002); spin.add(r); }
+    }
+  }
+}
+function idolGoal(q) {
+  const d = q.dir.dot(idol.n);
+  if (d < Math.cos(0.13)) return idol.n;
+  if (d > Math.cos(0.07)) return q.dir.clone().sub(idol.n);
+  return new THREE.Vector3().crossVectors(idol.n, q.dir);
+}
+
+/* ---------- sun and rainbows ---------- */
+const wetSpots = [], rainbows = [];
+function makeSunFx() {
+  const grp = new THREE.Group();
+  const add = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false });
+  const ball = new THREE.Mesh(geo.glow, new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true })); ball.scale.setScalar(0.013); ball.position.y = 0.12; grp.add(ball);
+  const halo = new THREE.Mesh(geo.glow, add(0xffb347, 0.35)); halo.scale.setScalar(0.026); halo.position.y = 0.12; grp.add(halo);
+  const beam = new THREE.Mesh(geo.sunBeam, add(0xffd27a, 0.16)); beam.scale.y = 0.115; beam.position.y = 0.06; grp.add(beam);
+  const spot = new THREE.Mesh(geo.disc, add(0xffe08a, 0.22)); spot.rotation.x = -Math.PI / 2; spot.position.y = 0.002; spot.scale.setScalar(0.05); grp.add(spot);
+  grp.userData.mats = [ball, halo, beam, spot].map(m => [m.material, m.material.opacity]);
+  grp.visible = false; spin.add(grp);
+  return grp;
+}
+function stepSun(p, dt, on) {
+  if (!p.sun) { if (!on) return; p.sun = makeSunFx(); }
+  const s = p.sun;
+  if (on) {
+    const target = surf(p.hit.n, 0);
+    if (p.sunK < 0.05) s.position.copy(target); else s.position.lerp(target, Math.min(1, dt * 14));
+    s.quaternion.setFromUnitVectors(UP, s.position.clone().normalize());
+    s.children[1].scale.setScalar(0.026 * (1 + Math.sin(game.time * 6) * 0.08));
+  }
+  p.sunK = THREE.MathUtils.clamp((p.sunK || 0) + (on ? dt * 5 : -dt * 3), 0, 1);
+  s.visible = p.sunK > 0.01;
+  for (const [m, o] of s.userData.mats) m.opacity = o * p.sunK;
+}
+function sunAt(p, n, dt) {
+  for (const f of fields) if (f.g < 1 && arc(f.n, n) < 0.05) f.g = Math.min(1, f.g + dt * 0.35);
+  for (const t of trees) if (t.charT > 0 && arc(t.n, n) < 0.05) t.charT -= dt * 4;
+  let bask = 0;
+  for (const q of people) {
+    if (!q.alive || q.mode === 'held' || q.mode === 'fly') continue;
+    if (arc(q.dir, n) > 0.05) continue;
+    if (q.mode === 'dazed') q.daze -= dt * 2;
+    if (q.follower) { if (bask < 5) { bask++; if (Math.random() < dt * 2.5) burst(surf(q.dir, 0.03), 1, 0xffd27a, 0.04, 0.7); } }
+    else if (!stubborn(q)) { q.warm += dt * 0.55; if (q.warm > 1) convert(q); }
+  }
+  game.faith += dt * 0.45 * bask;
+  if (game.rainbowCD <= 0) {
+    for (const w of wetSpots) if (game.time - w.t < 6 && arc(w.n, n) < 0.07) { makeRainbow(w.n.clone().add(n).normalize()); break; }
+  }
+}
+const RAINBOW = [0xff5a5a, 0xffa04a, 0xffe45a, 0x6ee06a, 0x5ab8ff, 0xa07aff];
+function makeRainbow(n) {
+  game.rainbowCD = 8; game.rainbows++;
+  const grp = new THREE.Group(); place(grp, n, Math.random() * 6.28);
+  RAINBOW.forEach((c, i) => {
+    const r = 0.1 - i * 0.0055, pts = [];
+    for (let k = 0; k <= 24; k++) { const a = Math.PI * k / 24; pts.push(new THREE.Vector3(Math.cos(a) * r, Math.sin(a) * r - 0.012, 0)); }
+    grp.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.0028, 5), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0, depthWrite: false })));
+  });
+  spin.add(grp);
+  rainbows.push({ grp, t: 0, life: 7 });
+  rainbowSnd();
+  let won = 0;
+  for (const q of people) {
+    if (!q.alive || q.mode === 'held') continue;
+    const pn = q.mode === 'fly' ? q.pos.clone().normalize() : q.dir;
+    if (arc(pn, n) > 0.16) continue;
+    if (q.follower) q.cheer = 2; else if (convert(q)) won++;
+  }
+  game.faith += 10;
+  burst(surf(n, 0.06), 30, 0xffffff, 0.12, 1.2);
+  say(won ? `A rainbow! ${won} ${won > 1 ? 'people believe' : 'person believes'} in you now.` : 'A rainbow! Your followers are delighted.', 3.5);
+}
+function stepRainbows(dt) {
+  for (let i = rainbows.length - 1; i >= 0; i--) {
+    const r = rainbows[i]; r.t += dt;
+    const k = Math.min(1, r.t / 0.6, Math.max(0, (r.life - r.t) / 1.5));
+    for (const m of r.grp.children) m.material.opacity = 0.78 * k;
+    if (r.t >= r.life) { for (const m of r.grp.children) { m.geometry.dispose(); m.material.dispose(); } r.grp.removeFromParent(); rainbows.splice(i, 1); }
+  }
+}
+
+/* ---------- meteor ---------- */
+const meteors = [], shocks = [], craterRocks = [];
+function callMeteor(n) {
+  if (game.faith < COST.meteor) { deny(`A meteor needs ${COST.meteor} faith.`); return false; }
+  game.faith -= COST.meteor;
+  const g = new THREE.Group();
+  g.add(new THREE.Mesh(geo.meteor, mat.meteor));
+  const glow = new THREE.Mesh(geo.glow, new THREE.MeshBasicMaterial({ color: 0xff8a3c, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false }));
+  glow.scale.setScalar(0.022); g.add(glow);
+  spin.add(g);
+  const from = around(n, Math.random() * 6.28, 0.45).multiplyScalar(R + 0.75);
+  meteors.push({ g, n: n.clone(), from, to: surf(n), t: 0, dur: 1.15 });
+  whoosh();
+  say('Something is falling from the sky...', 1.4);
+  return true;
+}
+function stepMeteors(dt) {
+  for (let i = meteors.length - 1; i >= 0; i--) {
+    const m = meteors[i]; m.t += dt;
+    const k = Math.min(1, m.t / m.dur), e = k * k;
+    m.g.position.lerpVectors(m.from, m.to, e);
+    m.g.children[0].rotation.x += dt * 9; m.g.children[0].rotation.y += dt * 7;
+    burst(m.g.position, 3, Math.random() < 0.5 ? 0xff8a3c : 0xffd27a, 0.03, 0.5);
+    if (k >= 1) { m.g.removeFromParent(); meteors.splice(i, 1); impact(m.n); }
+  }
+  for (let i = shocks.length - 1; i >= 0; i--) {
+    const s = shocks[i]; s.t += dt;
+    const k = s.t / 0.7;
+    s.mesh.scale.setScalar(0.01 + 0.14 * k); s.mesh.material.opacity = 0.6 * (1 - k);
+    if (k >= 1) { s.mesh.removeFromParent(); s.mesh.material.dispose(); shocks.splice(i, 1); }
+  }
+}
+function impact(n) {
+  boom();
+  for (const p of pointers) if (p.active) buzz(p, 1, 250);
+  const at = surf(n);
+  flash.position.copy(surf(n, 0.12)); flash.intensity = 0.5;
+  game.shake = 0.5;
+  const sc = scorches[scorchI = (scorchI + 1) % scorches.length];
+  sc.mesh.position.copy(surf(n, 0.0008)); sc.mesh.quaternion.setFromUnitVectors(ZAX, n); sc.mesh.scale.setScalar(2.2); sc.t = 14; sc.mesh.visible = true;
+  const ring = new THREE.Mesh(geo.shock, new THREE.MeshBasicMaterial({ color: 0xffb070, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  ring.position.copy(surf(n, 0.003)); ring.quaternion.setFromUnitVectors(ZAX, n); spin.add(ring); shocks.push({ mesh: ring, t: 0 });
+  burst(at, 60, 0xff8a3c, 0.35, 1.0); burst(at, 30, 0xffe2a0, 0.2, 0.7);
+  for (let i = 0; i < 4; i++) {
+    const r = new THREE.Mesh(geo.rock, mat.char); place(r, around(n, i * 1.57 + Math.random() * 0.5, 0.07 + Math.random() * 0.03), Math.random() * 6, 0.002);
+    spin.add(r); craterRocks.push(r);
+    if (craterRocks.length > 16) craterRocks.shift().removeFromParent();
+  }
+  let awed = 0;
+  for (const q of people) {
+    if (!q.alive || q.mode === 'held') continue;
+    const pn = q.mode === 'fly' ? q.pos.clone().normalize() : q.dir, d = arc(pn, n);
+    if (d < 0.012) { lose(q, 'zap'); continue; }
+    if (d > 0.14) continue;
+    if (!q.follower && convert(q, true)) awed++;
+    if (d < 0.09 && q.mode !== 'fly') {
+      releaseJob(q);
+      const k = 1 - d / 0.09, away = q.dir.clone().addScaledVector(n, -q.dir.dot(n));
+      if (away.lengthSq() > 1e-8) away.normalize(); else tangentOf(q.dir, away);
+      q.pos.copy(surf(q.dir, 0.001));
+      q.vel.copy(q.dir).multiplyScalar(0.35 + 0.5 * k).addScaledVector(away, 0.25 + 0.3 * k);
+      q.mode = 'fly'; q.spinRate = 4 + 8 * k; q.spinAxis.randomDirection();
+    }
+  }
+  for (const f of fields) if (arc(f.n, n) < 0.035) { f.g = 0; if (f.claim) { f.claim.job = null; f.claim = null; } setGrowth(f); }
+  for (const t of trees) if (arc(t.n, n) < 0.04) { t.crown.material = mat.char; t.charT = 25; }
+  if (idol.alive && arc(idol.n, n) < 0.05) { idol.hitCD = 0; hitIdol(3); }
+  if (awed && game.msgT < 2) say(`Boom! ${awed} ${awed > 1 ? 'people are' : 'person is'} in awe of you.`, 3);
+}
+
+/* ---------- ages, temple and the win ---------- */
+const AGES = [
+  { name: 'Age of Wonder', reward: 'sun', goals: [
+    { text: 'Win 10 followers', need: 10, val: s => s.fol },
+    { text: 'Raise 3 huts', need: 3, val: () => huts.length },
+    { text: 'Bring in 5 harvests', need: 5, val: () => game.harvests }] },
+  { name: 'Age of Plenty', reward: 'meteor', goals: [
+    { text: 'Topple the stone idol', need: 1, val: () => (idol.toppled ? 1 : 0), flag: true },
+    { text: 'Make a rainbow', need: 1, val: () => game.rainbows, flag: true },
+    { text: 'Win 18 followers', need: 18, val: s => s.fol }] },
+  { name: 'Age of Legend', reward: null, goals: [
+    { text: 'Win 25 followers', need: 25, val: s => s.fol },
+    { text: 'Raise 6 huts', need: 6, val: () => huts.length },
+    { text: 'Gather 150 faith', need: 150, val: () => Math.floor(game.faith) }] }
+];
+function counts() {
+  let fol = 0, alive = 0;
+  for (const q of people) if (q.alive) { alive++; if (q.follower) fol++; }
+  return { fol, alive };
+}
+function goalView(s = counts()) {
+  if (game.age >= AGES.length) return { title: game.won ? 'Legend · free play' : 'Your followers raise a temple', items: [] };
+  const A = AGES[game.age];
+  return { title: `Age ${game.age + 1} of 3 · ${A.name}`,
+    items: A.goals.map((g, i) => ({ text: g.text, done: game.done[i], prog: g.flag || game.done[i] ? '' : `${Math.min(g.val(s), g.need)}/${g.need}` })) };
+}
+function stepAges() {
+  if (game.age >= AGES.length) return;
+  const A = AGES[game.age], s = counts();
+  let all = true;
+  A.goals.forEach((g, i) => {
+    if (!game.done[i] && g.val(s) >= g.need) { game.done[i] = true; ding(); if (game.msgT < 1) say(`Goal done: ${g.text}.`, 2.2); }
+    if (!game.done[i]) all = false;
+  });
+  if (all) completeAge();
+}
+function cheerAll(secs = 2) { for (const q of people) if (q.alive && q.follower) q.cheer = secs; }
+function completeAge() {
+  const A = AGES[game.age];
+  game.age++; game.done = [false, false, false];
+  fanfare(); cheerAll(); game.fw = Math.max(game.fw, 4);
+  if (A.reward) game.unlocked.add(A.reward);
+  if (game.age === 1) { spawnIdol(); say(`${A.name} complete! You can use the Sun now. A stone idol rose on the far side of the world.`, 7); }
+  else if (A.reward) say(`${A.name} complete! You can call down a Meteor now.`, 6);
+  if (game.age >= AGES.length) raiseTemple();
+  updateOrbLocks();
+  refreshHud(true);
+}
+const temple = { grp: null, rise: 0, beam: null };
+function raiseTemple() {
+  const grp = new THREE.Group(); place(grp, VC, 0.3);
+  [[geo.tier1, 0.004], [geo.tier2, 0.012], [geo.tier3, 0.02]].forEach(([g, y]) => { const m = new THREE.Mesh(g, mat.stone); m.position.y = y; grp.add(m); });
+  const cap = new THREE.Mesh(geo.cap, mat.gold); cap.position.y = 0.031; grp.add(cap);
+  const beam = new THREE.Mesh(geo.beam, new THREE.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+  beam.scale.y = 0.3; beam.position.y = 0.18; grp.add(beam);
+  grp.scale.set(1, 0.02, 1);
+  spin.add(grp);
+  temple.grp = grp; temple.beam = beam; temple.cap = cap; temple.rise = 0;
+  for (const t of trees) if (arc(t.n, VC) < 0.04) t.grp.visible = false;
+  say('Your followers are raising a temple in your honor!', 4);
+  rumble();
+}
+function stepTemple(dt) {
+  if (!temple.grp) return;
+  if (temple.rise < 1) {
+    temple.rise = Math.min(1, temple.rise + dt / 3);
+    const e = 1 - Math.pow(1 - temple.rise, 3);
+    temple.grp.scale.set(1, Math.max(0.02, e), 1);
+    if (Math.random() < dt * 20) burst(surf(around(VC, Math.random() * 6.28, 0.07), 0.003), 2, 0xe8dcc0, 0.05, 0.6);
+    if (temple.rise >= 1 && !game.won) win();
+  }
+  temple.cap.rotation.y += dt * 1.2;
+  temple.beam.material.opacity = temple.rise >= 1 ? 0.28 + Math.sin(game.time * 2) * 0.08 : 0;
+}
+function win() {
+  game.won = true; game.fw = 12; game.winShowT = 2.5;
+  for (const pw of POWERS) game.unlocked.add(pw);
+  cheerAll(6); victory();
+  say('The temple stands. You are a legend of this tiny world!', 9);
+  updateOrbLocks();
+}
+function fmtTime(s) { const m = Math.floor(s / 60); return `${m}:${String(Math.floor(s % 60)).padStart(2, '0')}`; }
+function showWin() {
+  game.winShown = true;
+  const s = counts(), dl = $('winStats');
+  dl.replaceChildren();
+  for (const [k, v] of [['Time', fmtTime(game.time)], ['Followers', s.fol], ['Huts', huts.length], ['Harvests', game.harvests], ['Rainbows', game.rainbows]]) {
+    const dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = k; dd.textContent = String(v); dl.append(dt, dd);
+  }
+  $('win').hidden = false;
+  $('keep').focus();
+}
+
 /* ---------- villager behaviour ---------- */
 function steer(q, goal, dt, rate) {
   const des = goal.clone().addScaledVector(q.dir, -goal.dot(q.dir));
@@ -540,14 +914,20 @@ function followerGoal(q) {
 }
 function deliver(q, h) {
   q.carry = false; q.bundle.visible = false;
-  game.faith += 4;
+  game.faith += 4; game.harvests++;
   burst(surf(h.n, 0.04), 12, 0xffe58a, 0.1, 1.1);
   tink();
 }
 function stepWalk(q, dt) {
-  const goal = q.follower ? followerGoal(q) : null;
+  if (q.cheer > 0) {
+    q.hop += dt * 16;
+    poseOnGround(q, Math.abs(Math.sin(q.hop)) * 0.009);
+    if (Math.random() < dt * 1.5) burst(surf(q.dir, 0.035), 2, 0xffe58a, 0.05, 0.6);
+    return;
+  }
+  const goal = q.follower ? followerGoal(q) : stubborn(q) ? idolGoal(q) : null;
   if (q.mode !== 'walk') return;
-  if (goal) steer(q, goal, dt, 4);
+  if (goal) steer(q, goal, dt, q.doubter ? 3 : 4);
   else {
     q.wanderT -= dt;
     if (q.wanderT <= 0) { q.wanderT = 1 + Math.random() * 3; q.turn = (Math.random() - 0.5) * 2.4; }
@@ -555,8 +935,8 @@ function stepWalk(q, dt) {
     if (q.follower && q.dir.dot(VC) < Math.cos(0.5)) steer(q, VC, dt, 1.5);
   }
   stepMove(q, (q.follower ? 0.05 : 0.03) * (goal ? 1 : 0.6) * dt);
-  q.hop += dt * (q.follower ? 15 : 11);
-  poseOnGround(q, Math.abs(Math.sin(q.hop)) * 0.0022);
+  q.hop += dt * (q.follower ? 15 : q.doubter ? 18 : 11);
+  poseOnGround(q, Math.abs(Math.sin(q.hop)) * (q.doubter ? 0.0035 : 0.0022));
 }
 function stepWork(q, dt) {
   q.workT -= dt;
@@ -575,6 +955,19 @@ function stepFly(q, dt) {
   if (q.spinRate > 0.5) q.g.rotateOnAxis(q.spinAxis, q.spinRate * dt);
   const len = q.pos.length();
   if (len > 1.5) { lose(q, 'space'); return; }
+  if (idol.alive && !q.bonked && idol.hitCD <= 0) {
+    const c = surf(idol.n, 0.03), off = q.pos.clone().sub(c);
+    if (off.length() < 0.034 && q.vel.length() > 0.45) {
+      hitIdol(1); q.bonked = true;
+      off.normalize();
+      const vn = q.vel.dot(off);
+      if (vn < 0) q.vel.addScaledVector(off, -1.6 * vn);
+      const side = off.clone().addScaledVector(idol.n, -off.dot(idol.n));
+      if (side.lengthSq() < 1e-6) tangentOf(idol.n, side);
+      q.vel.multiplyScalar(0.5).addScaledVector(side.normalize(), 0.35); q.daze = 2.5;
+      thud();
+    }
+  }
   n.copy(q.pos).divideScalar(len);
   const ground = R + heightAt(n);
   if (len <= ground) {
@@ -587,7 +980,7 @@ function stepFly(q, dt) {
   }
 }
 function land(q, n) {
-  q.dir.copy(n);
+  q.dir.copy(n); q.bonked = false;
   const t = q.vel.clone().addScaledVector(n, -q.vel.dot(n));
   q.tan.copy(t.lengthSq() > 1e-6 ? t.normalize() : tangentOf(n));
   q.vel.set(0, 0, 0);
@@ -602,7 +995,8 @@ function makePointer(kind, ctrl = null) {
   const ret = new THREE.Mesh(geo.reticle, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthTest: false, side: THREE.DoubleSide }));
   ret.renderOrder = 10; ret.visible = false; scene.add(ret);
   return { kind, ctrl, source: null, isHand: false, active: false, ray: new THREE.Raycaster(), hit: null, selecting: false,
-    held: null, holdDist: 0, hist: [], drag: null, grip: null, cloud: null, cloudK: 0, dropAcc: 0, line: null, gripObj: null, reticle: ret, btn: [] };
+    held: null, holdDist: 0, hist: [], drag: null, grip: null, cloud: null, cloudK: 0, dropAcc: 0, line: null, gripObj: null, reticle: ret, btn: [],
+    sun: null, sunK: 0, wetT: 0 };
 }
 const mouseP = makePointer('mouse');
 pointers.push(mouseP);
@@ -630,10 +1024,18 @@ function personOnRay(p) {
   return best ? { q: best, t: bt } : null;
 }
 function setPower(pw) {
-  if (!POWERS.includes(pw) || game.power === pw) return;
+  if (!POWERS.includes(pw) || game.power === pw) return false;
+  if (!game.unlocked.has(pw)) { deny(`${POWER_INFO[pw].name} unlocks in Age ${UNLOCK_AGE[pw]}.`); return false; }
   game.power = pw; pop();
+  return true;
 }
-function cyclePower(d) { setPower(POWERS[(POWERS.indexOf(game.power) + d + POWERS.length) % POWERS.length]); }
+function cyclePower(d) {
+  let i = POWERS.indexOf(game.power);
+  for (let k = 0; k < POWERS.length; k++) {
+    i = (i + d + POWERS.length) % POWERS.length;
+    if (game.unlocked.has(POWERS[i])) { setPower(POWERS[i]); return; }
+  }
+}
 function buzz(p, v, ms) { try { p.source?.gamepad?.hapticActuators?.[0]?.pulse?.(v, ms); } catch (e) { /* no haptics */ } }
 
 function startUse(p) {
@@ -644,6 +1046,7 @@ function startUse(p) {
   if (game.power === 'hand') { if (!tryGrab(p) && h?.kind === 'planet') startDrag(p, h); }
   else if (game.power === 'bolt' && h?.kind === 'planet') { if (strike(h.n)) buzz(p, 1, 120); }
   else if (game.power === 'build' && h?.kind === 'planet') { if (build(h.n)) buzz(p, 0.6, 80); }
+  else if (game.power === 'meteor' && h?.kind === 'planet') { if (callMeteor(h.n)) buzz(p, 0.5, 60); }
 }
 function endUse(p) {
   p.selecting = false;
@@ -673,7 +1076,7 @@ function stepHold(p, dt) {
   p.hist.push({ t, p: q.g.position.clone() });
   while (p.hist.length > 8) p.hist.shift();
   q.heldT += dt;
-  if (!q.follower && q.heldT > 1.3) { convert(q); buzz(p, 0.6, 60); }
+  if (!q.follower && q.heldT > (stubborn(q) ? 3.5 : 1.3)) { convert(q, true); buzz(p, 0.6, 60); }
 }
 function release(p) {
   const q = p.held; p.held = null;
@@ -687,6 +1090,7 @@ function release(p) {
   v.applyQuaternion(tmpQ);
   q.vel.copy(v).multiplyScalar(0.85);
   q.mode = 'fly'; q.spinRate = Math.min(14, v.length() * 12);
+  if (q.vel.length() > 0.9) wheee();
 }
 function startDrag(p, h) {
   const c = world.getWorldPosition(new THREE.Vector3());
@@ -734,8 +1138,10 @@ function rainAt(p, n, dt) {
   for (const f of fields) if (f.g < 1 && arc(f.n, n) < 0.07) f.g = Math.min(1, f.g + dt * 0.28);
   for (const q of people) {
     if (!q.alive || q.follower || q.mode === 'held' || q.mode === 'fly') continue;
-    if (arc(q.dir, n) < 0.065) { q.wet += dt * 1.3; if (q.wet > 1) convert(q); }
+    if (arc(q.dir, n) < 0.065) { q.wet += dt * (stubborn(q) ? 0.45 : 1.3); if (q.wet > 1) convert(q, true); }
   }
+  p.wetT = (p.wetT || 0) - dt;
+  if (p.wetT <= 0) { p.wetT = 0.2; wetSpots.push({ n: n.clone(), t: game.time }); if (wetSpots.length > 30) wetSpots.shift(); }
 }
 function stepCloud(p, dt, on) {
   if (!p.cloud) { if (!on) return; p.cloud = makeCloud(); }
@@ -803,31 +1209,41 @@ function roundRect(c, x, y, w, h, r) { c.beginPath(); if (c.roundRect) c.roundRe
 function makeLabel(text) {
   const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64;
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  let cur = text, dim = false;
   const draw = () => {
     const c = cv.getContext('2d'); if (!c) return;
     c.clearRect(0, 0, 256, 64); c.fillStyle = 'rgba(15,18,46,0.7)'; roundRect(c, 8, 6, 240, 52, 26); c.fill();
-    c.fillStyle = '#fff6ec'; c.font = '600 34px Fredoka, system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, 128, 34);
+    c.fillStyle = dim ? '#a9a6c8' : '#fff6ec'; c.font = '600 34px Fredoka, system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(cur, 128, 34);
     tex.needsUpdate = true;
   };
   draw(); labelDraws.push(draw);
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false, transparent: true }));
   s.scale.set(0.08, 0.02, 1);
+  s.userData.set = (t, d) => { if (t === cur && d === dim) return; cur = t; dim = d; draw(); };
   return s;
 }
 POWERS.forEach((pw, i) => {
   const info = POWER_INFO[pw];
   const m = new THREE.Mesh(geo.orb, new THREE.MeshStandardMaterial({ color: info.color, emissive: info.color, emissiveIntensity: 0.3, flatShading: true, roughness: 0.4 }));
-  m.position.set((i - 1.5) * 0.1, -R * 0.78, R + 0.07);
+  m.position.set((i - (POWERS.length - 1) / 2) * 0.088, -R * 0.78, R + 0.07);
   world.add(m);
   const ring = new THREE.Mesh(geo.ring, new THREE.MeshBasicMaterial({ color: 0xffffff })); ring.visible = false; m.add(ring);
   const label = makeLabel(info.name); label.position.set(0, -0.052, 0); m.add(label);
   orbs.push({ mesh: m, power: pw, ring, label, baseY: m.position.y });
 });
-const HUD_W = 1024, HUD_H = 340;
+function updateOrbLocks() {
+  for (const o of orbs) {
+    const open = game.unlocked.has(o.power), info = POWER_INFO[o.power], m = o.mesh.material;
+    m.color.setHex(open ? info.color : mat.orbOff); m.emissive.setHex(open ? info.color : 0x000000);
+    o.label.userData.set(open ? info.name : `Age ${UNLOCK_AGE[o.power]}`, !open);
+  }
+}
+updateOrbLocks();
+const HUD_W = 1024, HUD_H = 540;
 const hudCv = document.createElement('canvas'); hudCv.width = HUD_W; hudCv.height = HUD_H;
 const hudTex = new THREE.CanvasTexture(hudCv); hudTex.colorSpace = THREE.SRGBColorSpace;
-const hudMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.44, 0.44 * HUD_H / HUD_W), new THREE.MeshBasicMaterial({ map: hudTex, transparent: true, depthWrite: false }));
-hudMesh.position.set(0, R + 0.13, 0.04); hudMesh.visible = false; world.add(hudMesh);
+const hudMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.4 * HUD_H / HUD_W), new THREE.MeshBasicMaterial({ map: hudTex, transparent: true, depthWrite: false }));
+hudMesh.position.set(0, R + 0.155, 0.04); hudMesh.visible = false; world.add(hudMesh);
 function wrapText(c, text, x, y, maxW, lh, maxLines) {
   const words = text.split(' '); let line = '', n = 0;
   for (const w of words) {
@@ -837,7 +1253,7 @@ function wrapText(c, text, x, y, maxW, lh, maxLines) {
   }
   if (line) c.fillText(line, x, y + n * lh);
 }
-function drawHud(fol, alive, info) {
+function drawHud(fol, alive, info, gv) {
   const c = hudCv.getContext('2d'); if (!c) return;
   const F = 'Fredoka, system-ui, sans-serif';
   c.clearRect(0, 0, HUD_W, HUD_H);
@@ -848,20 +1264,31 @@ function drawHud(fol, alive, info) {
   c.textAlign = 'left'; c.fillStyle = info.css; c.font = `600 44px ${F}`; c.fillText(info.name, 44, 152);
   c.fillStyle = game.msg ? '#ffd36b' : 'rgba(255,246,236,0.9)'; c.font = `400 33px ${F}`;
   wrapText(c, game.msg || info.vr, 44, 200, HUD_W - 88, 40, 2);
-  c.fillStyle = 'rgba(201,196,230,0.85)'; c.font = `400 26px ${F}`;
-  c.fillText('Grip or stick turns the world · A/X next power · press stick to recenter', 44, 306);
+  c.fillStyle = 'rgba(255,255,255,0.14)'; c.fillRect(44, 262, HUD_W - 88, 2);
+  c.fillStyle = '#fff6ec'; c.font = `600 36px ${F}`; c.fillText(gv.title, 44, 312);
+  c.font = `400 30px ${F}`;
+  gv.items.forEach((it, i) => {
+    const y = 356 + i * 40;
+    c.fillStyle = it.done ? '#ffd36b' : 'rgba(201,196,230,0.95)'; c.textAlign = 'left';
+    c.fillText(`${it.done ? '✓' : '○'}  ${it.text}`, 54, y);
+    if (it.prog) { c.textAlign = 'right'; c.fillText(it.prog, HUD_W - 54, y); }
+  });
+  c.textAlign = 'left'; c.fillStyle = 'rgba(201,196,230,0.85)'; c.font = `400 26px ${F}`;
+  c.fillText('Grip or stick turns the world · A/X next power · press stick to recenter', 44, 506);
   hudTex.needsUpdate = true;
 }
 
 /* ---------- page HUD ---------- */
-const ui = { faith: $('faith'), fol: $('fol'), hint: $('hint'), msg: $('msg'), btns: [...document.querySelectorAll('[data-power]')] };
+const ui = { faith: $('faith'), fol: $('fol'), hint: $('hint'), msg: $('msg'), age: $('ageName'), goals: $('goals'), btns: [...document.querySelectorAll('[data-power]')] };
 for (const b of ui.btns) b.addEventListener('click', () => { audio(); setPower(b.dataset.power); });
+$('keep').addEventListener('click', () => { $('win').hidden = true; });
+$('again').addEventListener('click', () => location.reload());
+$('music').addEventListener('click', () => { audio(); setMusic(!music.on); });
 let hudKey = '';
 function refreshHud(force = false) {
-  let alive = 0, fol = 0;
-  for (const q of people) if (q.alive) { alive++; if (q.follower) fol++; }
-  const xr = renderer.xr.isPresenting, info = POWER_INFO[game.power];
-  const key = [Math.floor(game.faith), fol, alive, game.power, game.msg, xr].join('|');
+  const { fol, alive } = counts();
+  const xr = renderer.xr.isPresenting, info = POWER_INFO[game.power], gv = goalView({ fol, alive });
+  const key = [Math.floor(game.faith), fol, alive, game.power, game.msg, xr, JSON.stringify(gv), [...game.unlocked].join()].join('|');
   if (!force && key === hudKey) return;
   hudKey = key;
   ui.faith.textContent = String(Math.floor(game.faith));
@@ -869,9 +1296,22 @@ function refreshHud(force = false) {
   ui.hint.textContent = info.desk;
   ui.msg.textContent = game.msg;
   ui.msg.classList.toggle('on', !!game.msg);
-  for (const b of ui.btns) b.setAttribute('aria-pressed', String(b.dataset.power === game.power));
+  ui.age.textContent = gv.title;
+  ui.goals.replaceChildren(...gv.items.map(it => {
+    const li = document.createElement('li'); li.className = it.done ? 'done' : '';
+    li.append(it.text);
+    if (it.prog) { const em = document.createElement('em'); em.textContent = it.prog; li.append(em); }
+    return li;
+  }));
+  for (const b of ui.btns) {
+    const pw = b.dataset.power, locked = !game.unlocked.has(pw);
+    b.setAttribute('aria-pressed', String(pw === game.power));
+    b.dataset.locked = String(locked);
+    b.setAttribute('aria-disabled', String(locked));
+    const lk = b.querySelector('.lk'); if (lk) lk.textContent = locked ? `Age ${UNLOCK_AGE[pw]}` : '';
+  }
   for (const o of orbs) o.ring.visible = o.power === game.power;
-  if (xr) drawHud(fol, alive, info);
+  if (xr) drawHud(fol, alive, info, gv);
 }
 document.fonts?.ready?.then(() => { for (const d of labelDraws) d(); refreshHud(true); }).catch(() => {});
 
@@ -912,6 +1352,81 @@ function thunder() {
 function setRainSound(on) {
   if (!ac || !rainG || on === rainOn) return;
   rainOn = on; rainG.gain.setTargetAtTime(on ? 0.09 : 0, ac.currentTime, 0.15);
+}
+function glide(f0, f1, dur, type = 'sine', vol = 0.08, delay = 0) {
+  if (!ac) return;
+  const t = ac.currentTime + delay, o = ac.createOscillator(), g = ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(ac.destination); o.start(t); o.stop(t + dur + 0.05);
+}
+function noiseHit(f0, f1, dur, vol, type = 'lowpass') {
+  if (!ac) return;
+  const t = ac.currentTime, s = ac.createBufferSource(); s.buffer = noise; s.loop = true;
+  const f = ac.createBiquadFilter(); f.type = type; f.Q.value = type === 'bandpass' ? 1.2 : 0.7;
+  f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  const g = ac.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + Math.min(0.08, dur * 0.2)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  s.connect(f).connect(g).connect(ac.destination); s.start(t, Math.random()); s.stop(t + dur + 0.05);
+}
+const wheee = () => { glide(420, 980, 0.32, 'triangle', 0.06); glide(980, 620, 0.3, 'triangle', 0.04, 0.3); };
+const whoosh = () => noiseHit(3200, 350, 1.15, 0.18, 'bandpass');
+const boom = () => { noiseHit(900, 50, 2.2, 0.7); tone(52, 0.9, 'sine', 0.35); };
+const crash = () => { noiseHit(2400, 120, 1.2, 0.4); tone(70, 0.5, 'sine', 0.25); };
+const grumble = () => { glide(120, 70, 0.35, 'sawtooth', 0.05); noiseHit(600, 120, 0.3, 0.12); };
+const rumble = () => noiseHit(300, 60, 3, 0.25);
+const ding = () => { tone(1318, 0.25, 'sine', 0.07); tone(1760, 0.35, 'sine', 0.05, 0.09); };
+const fanfare = () => [523, 659, 784, 1047].forEach((f, i) => { tone(f, 0.5, 'triangle', 0.08, i * 0.13); tone(f / 2, 0.6, 'sine', 0.05, i * 0.13); });
+const victory = () => { fanfare(); [784, 988, 1175, 1568].forEach((f, i) => tone(f, 0.8, 'triangle', 0.07, 0.7 + i * 0.16)); };
+const rainbowSnd = () => [523, 587, 659, 784, 880, 1047, 1175].forEach((f, i) => tone(f, 0.45, 'sine', 0.06, i * 0.07));
+let sunG = null, sunOn = false;
+function setSunSound(on) {
+  if (!ac || on === sunOn) return;
+  if (!sunG) {
+    sunG = ac.createGain(); sunG.gain.value = 0; sunG.connect(ac.destination);
+    for (const [f, d] of [[660, -4], [990, 5], [1320, 0]]) { const o = ac.createOscillator(); o.frequency.value = f; o.detune.value = d; o.connect(sunG); o.start(); }
+  }
+  sunOn = on; sunG.gain.setTargetAtTime(on ? 0.018 : 0, ac.currentTime, 0.2);
+}
+
+/* ---------- music: a soft generative pad with a few plucked notes ---------- */
+const music = { on: true, gain: null, next: 0, bar: 0 };
+const CHORDS = [[261.63, 329.63, 392.0, 493.88], [220.0, 261.63, 329.63, 392.0], [174.61, 220.0, 261.63, 329.63], [196.0, 246.94, 293.66, 392.0]];
+const PENTA = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
+function ensureMusic() {
+  if (!ac || music.gain) return;
+  music.gain = ac.createGain(); music.gain.gain.value = music.on ? 0.6 : 0;
+  const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1900;
+  music.gain.connect(lp).connect(ac.destination);
+  music.next = ac.currentTime + 0.4;
+}
+function setMusic(on) {
+  music.on = on;
+  const b = $('music'); b.textContent = on ? 'Music on' : 'Music off'; b.setAttribute('aria-pressed', String(on));
+  if (ac && music.gain) music.gain.gain.setTargetAtTime(on ? 0.6 : 0, ac.currentTime, 0.3);
+}
+function stepMusic() {
+  if (!ac || ac.state !== 'running') return;
+  ensureMusic();
+  if (!music.on) return;
+  if (music.next < ac.currentTime) music.next = ac.currentTime + 0.05;
+  while (music.next < ac.currentTime + 0.5) {
+    const t = music.next, chord = CHORDS[music.bar % CHORDS.length];
+    for (const f of chord) {
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = 'triangle'; o.frequency.value = f / 2; o.detune.value = (Math.random() - 0.5) * 10;
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.02, t + 1.3); g.gain.setValueAtTime(0.02, t + 3); g.gain.linearRampToValueAtTime(0.0001, t + 4.8);
+      o.connect(g).connect(music.gain); o.start(t); o.stop(t + 5);
+    }
+    const notes = 2 + Math.floor(Math.random() * 3);
+    for (let i = 0; i < notes; i++) {
+      if (Math.random() > 0.8) continue;
+      const nt = t + i * (4 / notes) + Math.random() * 0.25, o = ac.createOscillator(), g = ac.createGain();
+      o.type = 'sine'; o.frequency.value = PENTA[Math.floor(Math.random() * PENTA.length)];
+      g.gain.setValueAtTime(0.0001, nt); g.gain.exponentialRampToValueAtTime(0.025, nt + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, nt + 1.4);
+      o.connect(g).connect(music.gain); o.start(nt); o.stop(nt + 1.5);
+    }
+    music.next += 4; music.bar++;
+  }
 }
 
 /* ---------- desktop camera and mouse ---------- */
@@ -958,7 +1473,7 @@ canvas.addEventListener('pointerleave', () => { if (!mouseP.selecting) mouse.in 
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 canvas.addEventListener('wheel', e => { e.preventDefault(); camDist = THREE.MathUtils.clamp(camDist * (1 + e.deltaY * 0.001), 0.5, 1.8); frameCamera(); }, { passive: false });
 window.addEventListener('keydown', e => {
-  const k = '1234'.indexOf(e.key);
+  const k = e.key && e.key.length === 1 ? '123456'.indexOf(e.key) : -1;
   if (k >= 0) { audio(); setPower(POWERS[k]); }
 });
 
@@ -1012,6 +1527,7 @@ function onXREnd() {
   world.position.copy(HOME); world.rotation.set(0, 0, 0);
   hudMesh.visible = false; document.body.classList.remove('inxr');
   renderer.setSize(window.innerWidth, window.innerHeight); frameCamera(); refreshHud(true);
+  if (game.won && !game.winShown) showWin();
 }
 initXR();
 
@@ -1027,10 +1543,10 @@ function loop(t) {
   hudMesh.visible = xr;
   scene.updateMatrixWorld();
 
-  let raining = false;
+  let raining = false, shining = false;
   for (const p of pointers) {
     p.active = p.kind === 'mouse' ? (!xr && mouse.in) : (xr && !!p.source);
-    if (!p.active) { p.reticle.visible = false; if (p.line) p.line.visible = false; if (p.gripObj) p.gripObj.visible = false; stepCloud(p, dt, false); continue; }
+    if (!p.active) { p.reticle.visible = false; if (p.line) p.line.visible = false; if (p.gripObj) p.gripObj.visible = false; stepCloud(p, dt, false); stepSun(p, dt, false); continue; }
     if (p.kind === 'mouse') p.ray.setFromCamera(mouse.ndc, camera);
     else {
       p.ctrl.getWorldPosition(rayO); p.ctrl.getWorldQuaternion(rayQ);
@@ -1046,9 +1562,15 @@ function loop(t) {
     const here = p.selecting && game.power === 'rain' && p.hit?.kind === 'planet' && !p.held;
     if (here) { raining = true; rainAt(p, p.hit.n, dt); }
     stepCloud(p, dt, here);
+    const sunHere = p.selecting && game.power === 'sun' && p.hit?.kind === 'planet' && !p.held;
+    if (sunHere) { shining = true; sunAt(p, p.hit.n, dt); }
+    stepSun(p, dt, sunHere);
     updatePointerVis(p);
   }
   setRainSound(raining);
+  setSunSound(shining);
+  game.rainbowCD = Math.max(0, game.rainbowCD - dt);
+  while (wetSpots.length && game.time - wetSpots[0].t > 8) wetSpots.shift();
 
   for (const q of people) {
     if (!q.alive) continue;
@@ -1060,6 +1582,8 @@ function loop(t) {
     } else if (q.mode === 'fly') stepFly(q, dt);
     if (!q.alive) continue;
     if (q.mode !== 'held') q.wet = Math.max(0, q.wet - dt * 0.25);
+    if (q.cheer > 0) q.cheer = Math.max(0, q.cheer - dt);
+    if (q.warm > 0 && !q.follower) q.warm = Math.max(0, q.warm - dt * 0.1);
     if (q.pop > 0) { q.pop = Math.max(0, q.pop - dt * 2.5); if (q.mode !== 'held') q.g.scale.setScalar(1 + Math.sin(q.pop * Math.PI) * 0.5); }
     if (q.follower) game.faith += dt * 0.06;
   }
@@ -1084,6 +1608,18 @@ function loop(t) {
   for (const s of scorches) if (s.t > 0) { s.t -= dt; s.mesh.material.opacity = Math.min(0.55, s.t / 9 * 0.8); if (s.t <= 0) s.mesh.visible = false; }
   stepSparks(dt);
   stepDrops(dt);
+  stepIdol(dt);
+  stepRainbows(dt);
+  stepMeteors(dt);
+  stepTemple(dt);
+  if (game.shake > 0) {
+    game.shake = Math.max(0, game.shake - dt);
+    const a = 0.012 * game.shake;
+    spin.position.set((Math.random() - 0.5) * a, (Math.random() - 0.5) * a, (Math.random() - 0.5) * a);
+  } else if (spin.position.lengthSq()) spin.position.set(0, 0, 0);
+  game.ageCheckT -= dt;
+  if (game.ageCheckT <= 0) { game.ageCheckT = 0.25; stepAges(); }
+  if (game.winShowT > 0) { game.winShowT -= dt; if (game.winShowT <= 0 && !game.winShown && !xr) showWin(); }
   orbs.forEach((o, i) => {
     const sel = o.power === game.power;
     o.mesh.position.y = o.baseY + Math.sin(game.time * 2 + i) * 0.004;
@@ -1108,25 +1644,29 @@ function loop(t) {
   }
   game.arrivalT -= dt;
   if (game.arrivalT <= 0) {
-    const count = game.celebrating ? 3 : 1;
-    if (alive < (game.celebrating ? 24 : 18)) {
+    const count = game.celebrating ? 3 : 1, ai = Math.min(game.age, 2);
+    const cap = [18, 24, 30][ai] + (game.celebrating ? 6 : 0);
+    if (alive < cap) {
       for (let i = 0; i < count; i++) {
         const q = makePerson(new THREE.Vector3().randomDirection()); q.pop = 1;
+        if (idol.alive && Math.random() < 0.4) makeDoubter(q);
         burst(localPosOf(q), 8, 0xbfd8ff, 0.06, 0.8);
       }
       if (game.msgT <= 0) say(count > 1 ? 'Travelers have arrived.' : 'A traveler wanders in.', 2);
     }
     game.celebrating = false;
-    game.arrivalT = alive < 3 ? 6 : 24;
+    game.arrivalT = alive < 3 ? 6 : [24, 18, 14][ai];
   }
   if (game.msgT > 0) { game.msgT -= dt; if (game.msgT <= 0) game.msg = ''; }
   refreshHud();
+  stepMusic();
   renderer.render(scene, camera);
 }
 say('Win them over: rain on them, lift them up, or show off with lightning.', 7);
 refreshHud(true);
 renderer.setAnimationLoop(loop);
-window.tinyDeity = { game, people, fields, huts, pointers, mouseP, startUse, endUse, setPower, strike, build, spin, world, camera, scene, loop, POWERS };
+window.tinyDeity = { game, people, fields, huts, pointers, mouseP, startUse, endUse, setPower, strike, build, spin, world, camera, scene, loop, POWERS,
+  idol, AGES, completeAge, callMeteor, makeRainbow, sunAt, wetSpots, rainbows, temple, counts, stepAges, updateOrbLocks, hitIdol, trees, meteors, convert, makePerson, makeDoubter, music };
 </script>
 </body>
 </html>
